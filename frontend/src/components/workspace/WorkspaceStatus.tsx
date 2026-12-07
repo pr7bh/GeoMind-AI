@@ -1,10 +1,12 @@
 
 interface WorkspaceStatusProps {
   theme: 'light' | 'dark';
+  satellite?: boolean;
 }
 
 export default function WorkspaceStatus({
   theme,
+  satellite = false,
 }: WorkspaceStatusProps) {
   const isDark = theme === 'dark';
 
@@ -26,6 +28,19 @@ export default function WorkspaceStatus({
       >
         © OPENSTREETMAP CONTRIBUTORS
       </a>
+      {satellite && (
+        <>
+          {' · '}
+          <a
+            href="https://www.esri.com/en-us/legal/terms/full-master-agreement"
+            target="_blank"
+            rel="noreferrer"
+            className="pointer-events-auto hover:text-emerald-500 hover:underline"
+          >
+            IMAGERY © ESRI, MAXAR, EARTHSTAR GEOGRAPHICS
+          </a>
+        </>
+      )}
     </div>
   );
 }

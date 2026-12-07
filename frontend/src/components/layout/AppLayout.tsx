@@ -15,6 +15,8 @@ import {
   Maximize2,
   Download,
   Upload,
+  Map as MapIcon,
+  Satellite,
 } from "lucide-react";
 import AppHeader from "./AppHeader";
 import Sidebar from "./Sidebar";
@@ -63,7 +65,9 @@ export default function AppLayout() {
   // The rail is always collapsed on small screens.
   const sidebarExpanded = isSidebarExpandedState && !compactLayout;
   const [isBaseLayerVisible, setIsBaseLayerVisible] = useState(true);
-  const [, setBaseMap] = useState<BaseMapType>("dark");
+  const [isSatellite, setIsSatellite] = useState(
+    () => localStorage.getItem("geomind-basemap") === "satellite",
+  );
   const [drawingMode, setDrawingMode] = useState<DrawingMode>("none");
   const [selectedFeature, setSelectedFeature] =
     useState<SelectedFeatureInfo | null>(null);
@@ -224,11 +228,11 @@ export default function AppLayout() {
   }
 
   useEffect(() => {
-    const nextBaseMap = theme === "light" ? "light" : "dark";
+    const nextBaseMap: BaseMapType = isSatellite ? "satellite" : theme;
 
-    setBaseMap(nextBaseMap);
     mapRef.current?.setBaseMap(nextBaseMap);
-  }, [theme]);
+    localStorage.setItem("geomind-basemap", isSatellite ? "satellite" : "map");
+  }, [theme, isSatellite]);
 
   useEffect(() => {
     document.documentElement.classList.toggle("dark", theme === "dark");
@@ -486,91 +490,35 @@ export default function AppLayout() {
       <>
         {/* Base map */}
         <section>
-          {/* <h3 className="text-sm font-semibold tracking-tight">
-                  Base map
-                </h3>
-
-                <p
-                  className={`mt-1 text-xs ${
-                    isDark ? "text-neutral-400" : "text-gray-500"
-                  }`}
-                >
-                  Choose your map appearance
-                </p>
-
-                <div className="mt-4 flex flex-col gap-2">
-                  {(
-                    [
-                      {
-                        value: "light",
-                        label: "Light",
-                        detail: "Light basemap",
-                      },
-                      { value: "dark", label: "Dark", detail: "Dark basemap" },
-                      {
-                        value: "satellite",
-                        label: "Satellite",
-                        detail: "Coming later",
-                      },
-                    ] as const
-                  ).map((option) => {
-                    const isSelected = baseMap === option.value;
-                    const isDisabled = option.value === "satellite";
-
-                    return (
-                      <button
-                        key={option.value}
-                        type="button"
-                        disabled={isDisabled}
-                        onClick={() => {
-                          if (isDisabled) return;
-
-                          setBaseMap(option.value);
-                          mapRef.current?.setBaseMap(option.value);
-                        }}
-                        className={`flex items-center justify-between rounded-xl border p-3 text-left transition-all duration-200 ${
-                          isSelected
-                            ? isDark
-                              ? "border-emerald-400/35 bg-emerald-400/[0.12] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
-                              : "border-emerald-300/80 bg-emerald-50/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.9)]"
-                            : isDark
-                              ? "border-white/[0.08] bg-white/[0.035] hover:border-white/20 hover:bg-white/[0.07]"
-                              : "border-white/80 bg-white/40 hover:border-emerald-200/80 hover:bg-white/75"
-                        } ${
-                          isDisabled
-                            ? "cursor-not-allowed opacity-40"
-                            : "cursor-pointer"
-                        }`}
-                      >
-                        <span>
-                          <span className="block text-sm font-medium">
-                            {option.label}
-                          </span>
-
-                          <span
-                            className={`mt-1 block text-xs ${
-                              isDark ? "text-neutral-400" : "text-gray-500"
-                            }`}
-                          >
-                            {option.detail}
-                          </span>
-                        </span>
-
-                        {isSelected && (
-                          <span
-                            className="text-sm font-semibold text-emerald-500"
-                            aria-label="Selected"
-                          >
-                            ✓
-                          </span>
-                        )}
-                      </button>
-                    );
-                  })}
-                </div> */}
+          <h3 className="text-sm font-semibold tracking-tight">Base map</h3>
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            {(
+              [
+                { satellite: false, label: "Map", icon: <MapIcon size={14} /> },
+                { satellite: true, label: "Satellite", icon: <Satellite size={14} /> },
+              ] as const
+            ).map((option) => (
+              <button
+                key={option.label}
+                type="button"
+                onClick={() => setIsSatellite(option.satellite)}
+                aria-pressed={isSatellite === option.satellite}
+                className={`flex items-center justify-center gap-2 rounded-xl border px-3 py-2 text-xs font-medium transition-colors ${
+                  isSatellite === option.satellite
+                    ? "border-emerald-500/50 bg-emerald-500/10 text-emerald-500"
+                    : isDark
+                      ? "border-white/10 hover:bg-white/5"
+                      : "border-gray-200 hover:bg-gray-50"
+                }`}
+              >
+                {option.icon}
+                {option.label}
+              </button>
+            ))}
+          </div>
 
           {/* Base map visibility */}
-          <div>
+          <div className="mt-2">
             <label
               className={`flex cursor-pointer items-center gap-3 rounded-xl p-2 text-sm transition-colors ${
                 isDark ? "hover:bg-white/[0.05]" : "hover:bg-white/60"
@@ -657,7 +605,7 @@ export default function AppLayout() {
           }`}
         >
           <div className="pointer-events-auto *:static! *:inset-auto! *:m-0! *:transform-none!">
-            <WorkspaceStatus theme={theme} />
+            <WorkspaceStatus theme={theme} satellite={isSatellite && isBaseLayerVisible} />
           </div>
         </div>
 

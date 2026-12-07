@@ -330,12 +330,28 @@ const GeoMap = forwardRef<GeoMapHandle, GeoMapProps>(function GeoMap(
   const [locationStatusVisible, setLocationStatusVisible] = useState(true);
 
   const baseLayers = useRef<{
-    light: TileLayer<XYZ>;
-    dark: TileLayer<XYZ>;
+    light: TileLayer<OSM | XYZ>;
+    dark: TileLayer<OSM | XYZ>;
+    satellite: TileLayer<XYZ>;
+    satelliteLabels: TileLayer<XYZ>;
   } | null>(null);
 
-  const selectedBaseMap = useRef<"light" | "dark">("dark");
+  const selectedBaseMap = useRef<BaseMapType>(theme);
   const baseLayerVisible = useRef(true);
+
+  // Show exactly the selected basemap (satellite imagery comes with a
+  // place-name overlay), or nothing when the base map is switched off.
+  function applyBaseMapVisibility() {
+    const layers = baseLayers.current;
+    if (!layers) return;
+
+    const visible = baseLayerVisible.current;
+    const type = selectedBaseMap.current;
+    layers.light.setVisible(visible && type === "light");
+    layers.dark.setVisible(visible && type === "dark");
+    layers.satellite.setVisible(visible && type === "satellite");
+    layers.satelliteLabels.setVisible(visible && type === "satellite");
+  }
   const markerSourceRef = useRef<VectorSource | null>(null);
   const drawingSourceRef = useRef<VectorSource | null>(null);
   const drawInteractionRef = useRef<Draw | null>(null);
@@ -486,12 +502,8 @@ const GeoMap = forwardRef<GeoMapHandle, GeoMapProps>(function GeoMap(
     },
 
     toggleBaseLayer(visible) {
-      const layers = baseLayers.current;
-      if (!layers) return;
-
       baseLayerVisible.current = visible;
-      layers.light.setVisible(visible && selectedBaseMap.current === "light");
-      layers.dark.setVisible(visible && selectedBaseMap.current === "dark");
+      applyBaseMapVisibility();
     },
 
     isBaseLayerVisible() {
@@ -499,13 +511,8 @@ const GeoMap = forwardRef<GeoMapHandle, GeoMapProps>(function GeoMap(
     },
 
     setBaseMap(type) {
-      const layers = baseLayers.current;
-      if (!layers || type === "satellite") return;
-
       selectedBaseMap.current = type;
-
-      layers.light.setVisible(baseLayerVisible.current && type === "light");
-      layers.dark.setVisible(baseLayerVisible.current && type === "dark");
+      applyBaseMapVisibility();
     },
     goToLocation(longitude, latitude) {
       const view = mapInstance.current?.getView();
@@ -1610,12 +1617,11 @@ clearDiscoveryLayers() {
   }));
 
   useEffect(() => {
-    const layers = baseLayers.current;
+    // The theme picks the light/dark basemap, but never overrides satellite.
+    if (selectedBaseMap.current === "satellite") return;
 
-    if (!layers) return;
-
-    layers.light.setVisible(theme === "light");
-    layers.dark.setVisible(theme === "dark");
+    selectedBaseMap.current = theme;
+    applyBaseMapVisibility();
   }, [theme]);
 
   useEffect(() => {
@@ -1641,6 +1647,28 @@ clearDiscoveryLayers() {
       source: cartoKey ? cartoSource("dark_all") : new OSM(),
       className: cartoKey ? "ol-layer" : "ol-layer geomind-dark-tiles",
       visible: theme === "dark",
+    });
+
+    // Satellite: keyless Esri World Imagery, with Esri's boundaries and
+    // place-name reference layer on top so the imagery stays readable.
+    const satelliteLayer = new TileLayer({
+      source: new XYZ({
+        url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+        attributions:
+          "Tiles &copy; Esri &mdash; Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community",
+        maxZoom: 19,
+        crossOrigin: "anonymous",
+      }),
+      visible: false,
+    });
+
+    const satelliteLabelsLayer = new TileLayer({
+      source: new XYZ({
+        url: "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",
+        maxZoom: 19,
+        crossOrigin: "anonymous",
+      }),
+      visible: false,
     });
 
     const markerSource = new VectorSource();
@@ -1693,7 +1721,10 @@ clearDiscoveryLayers() {
     baseLayers.current = {
       light: lightLayer,
       dark: darkLayer,
+      satellite: satelliteLayer,
+      satelliteLabels: satelliteLabelsLayer,
     };
+    applyBaseMapVisibility();
 
     // Live location: accuracy circle (vector) plus a pulsing dot (overlay).
     const userLocationSource = new VectorSource();
@@ -1713,7 +1744,7 @@ clearDiscoveryLayers() {
 
     const map = new Map({
       target: mapElement.current,
-      layers: [lightLayer, darkLayer, drawingLayer, userLocationLayer, markerLayer, pickMarkerLayer],
+      layers: [lightLayer, darkLayer, satelliteLayer, satelliteLabelsLayer, drawingLayer, userLocationLayer, markerLayer, pickMarkerLayer],
       view: new View({
         center: INITIAL_CENTER,
         zoom: INITIAL_ZOOM,
